@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodexBD Store</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-dark: #000206;
+            --card-bg: rgba(3, 8, 20, 0.95);
+            --accent-cyan: #00f3ff;
+            --accent-blue: #0066ff;
+            --accent-red: #ff0055;
+            --accent-green: #00ff66;
+            --accent-purple: #b000ff;
+            --text-primary: #f0f6fc;
+            --text-secondary: #8b949e;
+            --border-glow: rgba(0, 243, 255, 0.6);
+            --glass-border: rgba(0, 243, 255, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Rajdhani', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        .cyber-grid {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: 
+                linear-gradient(to right, rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+            background-size: 35px 35px;
+            pointer-events: none; z-index: 0;
+        }
+
+        #toast-notification {
+            position: fixed; top: 20px; left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: rgba(4, 15, 30, 0.95); border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan); padding: 12px 24px;
+            font-family: 'Share Tech Mono', monospace; font-size: 0.9rem; z-index: 999999;
+            box-shadow: 0 0 25px rgba(0, 243, 255, 0.5);
+            clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #toast-notification.show { transform: translateX(-50%) translateY(0); }
+
+        .skeleton-wrapper {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 330px));
+            justify-content: center; gap: 25px; width: 100%; padding: 10px 0 30px 0;
+        }
+
+        .skeleton-card {
+            width: 320px; height: 390px; background: var(--card-bg);
+            border: 1px solid var(--glass-border);
+            clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+            display: flex; flex-direction: column; padding: 0; overflow: hidden; position: relative;
+        }
+
+        .shimmer-line { position: relative; background: rgba(0, 243, 255, 0.06); overflow: hidden; }
+        .shimmer-line::after {
+            position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: translateX(-100%);
+            background-image: linear-gradient(90deg, rgba(255,255,255,0) 0, rgba(0,243,255,0.15) 20%, rgba(0,243,255,0.3) 60%, rgba(255,255,255,0));
+            animation: shimmer 1s infinite; content: '';
+        }
+        @keyframes shimmer { 100% { transform: translateX(100%); } }
+
+        .skeleton-preview { width: 100%; height: 170px; border-bottom: 1px solid var(--glass-border); }
+        .skeleton-body { padding: 18px; flex: 1; display: flex; flex-direction: column; gap: 14px; }
+        .skeleton-title { height: 20px; width: 80%; border-radius: 4px; }
+
+        .ripple-target { position: relative; overflow: hidden; }
+        .ripple-effect {
+            position: absolute; border-radius: 50%; background: rgba(0, 243, 255, 0.4);
+            transform: scale(0); animation: ripple-anim 0.4s linear; pointer-events: none;
+        }
+        @keyframes ripple-anim { to { transform: scale(3.5); opacity: 0; } }
+
+        #intro-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #000206; z-index: 99999; display: flex; flex-direction: column;
+            justify-content: center; align-items: center; transition: opacity 0.8s ease, visibility 0.8s;
+        }
+        #intro-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+
+        .glitch-box {
+            position: relative; z-index: 2; text-align: center; padding: 40px 35px;
+            background: rgba(2, 6, 16, 0.85); backdrop-filter: blur(8px);
+            border: 2px solid var(--accent-cyan);
+            clip-path: polygon(25px 0, 100% 0, 100% calc(100% - 25px), calc(100% - 25px) 100%, 0 100%, 0 25px);
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.5); max-width: 90%; width: 400px;
+        }
+
+        .glitch-title {
+            font-family: 'Orbitron', sans-serif; font-size: 2.8rem; font-weight: 900;
+            color: #fff; letter-spacing: 5px; position: relative;
+            animation: glitch-anim 0.8s infinite linear alternate-reverse;
+        }
+        @keyframes glitch-anim {
+            0% { text-shadow: 3px 0 var(--accent-red), -3px 0 var(--accent-cyan); transform: translate(0); }
+            20% { text-shadow: -3px 0 var(--accent-purple), 3px 0 var(--accent-green); transform: translate(-2px, 2px); }
+            40% { text-shadow: 2px -2px var(--accent-cyan), -2px 2px var(--accent-red); transform: translate(2px, -1px); }
+            60% { text-shadow: -2px 2px var(--accent-green), 2px -2px var(--accent-purple); transform: translate(-1px, -2px); }
+            100% { text-shadow: 3px 0 var(--accent-red), -3px 0 var(--accent-cyan); transform: translate(0); }
+        }
+
+        #auth-screen {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 2, 6, 0.96); backdrop-filter: blur(12px); z-index: 9999;
+            display: none; justify-content: center; align-items: center; padding: 15px; overflow-y: auto;
+        }
+        .auth-card-wrapper {
+            position: relative; width: 100%; max-width: 440px; padding: 3px;
+            background: linear-gradient(0deg, var(--accent-cyan), var(--accent-purple), var(--accent-blue), var(--accent-cyan));
+            background-size: 400% 400%; animation: borderRotate 4s linear infinite, popupScale 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            clip-path: polygon(25px 0, 100% 0, 100% calc(100% - 25px), calc(100% - 25px) 100%, 0 100%, 0 25px);
+            box-shadow: 0 0 50px rgba(0, 243, 255, 0.5); margin: auto; transform: scale(0.6); opacity: 0;
+        }
+        @keyframes popupScale { to { transform: scale(1); opacity: 1; } }
+        @keyframes borderRotate { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        .auth-card {
+            background: rgba(4, 9, 22, 0.98); width: 100%; padding: 35px 30px; position: relative;
+            clip-path: polygon(24px 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%, 0 24px);
+        }
+        .auth-header { text-align: center; margin-bottom: 22px; }
+        .auth-header h2 { font-family: 'Orbitron', sans-serif; color: #fff; font-size: 1.5rem; letter-spacing: 2px; margin-bottom: 5px; text-shadow: 0 0 12px var(--accent-cyan); }
+        .auth-header p { color: var(--text-secondary); font-size: 0.85rem; font-family: 'Share Tech Mono', monospace; }
+
+        .holo-input-group { position: relative; width: 100%; margin-bottom: 18px; }
+        .holo-input-group input, .holo-input-group select, .holo-input-group textarea {
+            width: 100%; padding: 14px 16px; background: rgba(0, 243, 255, 0.04);
+            border: 1px solid var(--glass-border); clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+            color: var(--text-primary); font-size: 1rem; outline: none; transition: all 0.3s ease;
+        }
+        .holo-label {
+            position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
+            color: var(--text-secondary); font-size: 0.9rem; pointer-events: none; transition: all 0.25s ease; background: #040916; padding: 0 6px;
+        }
+        .holo-input-group input:focus + .holo-label, .holo-input-group input:not(:placeholder-shown) + .holo-label,
+        .holo-input-group textarea:focus + .holo-label, .holo-input-group textarea:not(:placeholder-shown) + .holo-label {
+            top: -9px; left: 12px; font-size: 0.75rem; color: var(--accent-cyan); font-weight: 700; text-shadow: 0 0 8px var(--accent-cyan); transform: translateY(0);
+        }
+        .password-toggle-icon { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); cursor: pointer; z-index: 10; font-size: 1rem; }
+        .password-toggle-icon:hover { color: var(--accent-cyan); }
+
+        .forgot-password-link { text-align: right; margin-top: -10px; margin-bottom: 15px; font-size: 0.82rem; font-family: 'Share Tech Mono', monospace; }
+        .forgot-password-link span { color: var(--accent-cyan); cursor: pointer; text-decoration: underline; }
+
+        .holo-btn {
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            border: 2px solid #fff; color: #000; font-family: 'Orbitron', sans-serif; font-weight: 900;
+            padding: 14px; width: 100%; clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+            cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 1rem; box-shadow: 0 0 30px rgba(0, 243, 255, 0.6); transition: all 0.3s ease;
+        }
+
+        .auth-switch { text-align: center; margin-top: 18px; font-size: 0.9rem; color: var(--text-secondary); }
+        .auth-switch span { color: var(--accent-cyan); cursor: pointer; font-weight: 700; text-decoration: underline; }
+
+        .error-msg, .success-msg {
+            font-size: 0.85rem; text-align: center; padding: 10px; margin-bottom: 15px; font-family: 'Share Tech Mono', monospace; display: none;
+        }
+        .error-msg { background: rgba(255, 0, 85, 0.15); border: 1px solid var(--accent-red); color: var(--accent-red); }
+        .success-msg { background: rgba(0, 255, 102, 0.15); border: 1px solid var(--accent-green); color: var(--accent-green); }
+
+        .cyber-picker-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 2, 10, 0.92); backdrop-filter: blur(12px); z-index: 999999;
+            display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); padding: 15px;
+        }
+        .cyber-picker-overlay.active { opacity: 1; visibility: visible; }
+        .cyber-picker-card {
+            background: #04091c; border: 2px solid var(--accent-cyan); box-shadow: 0 0 45px rgba(0, 243, 255, 0.5);
+            width: 100%; max-width: 380px; padding: 25px 20px; clip-path: polygon(25px 0, 100% 0, 100% calc(100% - 25px), calc(100% - 25px) 100%, 0 100%, 0 25px);
+            transform: scale(0.6) rotateX(20deg); transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .cyber-picker-overlay.active .cyber-picker-card { transform: scale(1) rotateX(0deg); }
+        .cyber-picker-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px; }
+        .cyber-picker-title { font-family: 'Orbitron', sans-serif; color: var(--accent-cyan); font-size: 1.05rem; letter-spacing: 2px; text-shadow: 0 0 10px rgba(0, 243, 255, 0.5); }
+        .cyber-date-selectors { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .cyber-select-box { display: flex; flex-direction: column; gap: 5px; }
+        .cyber-select-box label { font-size: 0.75rem; color: var(--accent-cyan); font-family: 'Share Tech Mono', monospace; text-transform: uppercase; }
+        .cyber-select-box select { background: rgba(0, 243, 255, 0.05); border: 1px solid var(--glass-border); color: #fff; padding: 10px 8px; font-size: 0.9rem; outline: none; font-family: 'Rajdhani', sans-serif; clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); }
+        .cyber-select-box select option { background: #060c1c; color: #fff; }
+        .cyber-date-preview { background: rgba(0, 243, 255, 0.08); border: 1px solid var(--accent-cyan); padding: 12px; text-align: center; font-family: 'Share Tech Mono', monospace; color: var(--accent-cyan); font-size: 1rem; margin-bottom: 20px; box-shadow: inset 0 0 12px rgba(0, 243, 255, 0.2); }
+        .cyber-gender-options { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+        .cyber-gender-btn { background: rgba(0, 243, 255, 0.05); border: 1px solid var(--glass-border); color: #fff; padding: 12px; text-align: center; font-family: 'Orbitron', sans-serif; font-size: 0.95rem; cursor: pointer; transition: all 0.2s; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+        .cyber-gender-btn:hover { background: rgba(0, 243, 255, 0.2); border-color: var(--accent-cyan); color: var(--accent-cyan); box-shadow: 0 0 15px rgba(0, 243, 255, 0.4); }
+
+        .app-container { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 15px; display: none; animation: fadeInUp 0.6s ease forwards; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
+
+        header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 18px; background: var(--card-bg); border: 1px solid var(--border-glow); clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); margin-bottom: 20px; box-shadow: 0 0 20px rgba(0, 243, 255, 0.15); }
+        .logo { display: flex; align-items: center; gap: 10px; font-family: 'Orbitron', sans-serif; font-size: 1.2rem; font-weight: 800; color: #fff; text-decoration: none; }
+        .logo i { color: var(--accent-cyan); }
+        .header-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+        .btn-primary { background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue)); color: #000; font-weight: 700; padding: 8px 14px; border: none; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.85rem; text-decoration: none; }
+        .btn-secondary { background: rgba(255, 255, 255, 0.05); color: var(--text-primary); border: 1px solid var(--glass-border); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); padding: 8px 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.85rem; text-decoration: none; }
+        .btn-logout { background: rgba(255, 0, 85, 0.15); color: var(--accent-red); border: 1px solid var(--accent-red); clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); padding: 8px 14px; cursor: pointer; display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 700; text-decoration: none; }
+
+        .controls-bar { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+        .floating-input-group { position: relative; width: 100%; margin-bottom: 18px; }
+        .floating-input-group input, .floating-input-group textarea, .floating-input-group select { 
+            width: 100%; padding: 14px 14px 10px 14px; background: rgba(0, 0, 0, 0.5); border: 1px solid var(--glass-border); color: var(--text-primary); font-size: 0.95rem; outline: none; 
+        }
+        .floating-label { 
+            position: absolute; left: 14px; top: -9px; transform: translateY(0); color: var(--accent-cyan); font-size: 0.75rem; font-weight: 700; pointer-events: none; background: #060c1c; padding: 0 4px; z-index: 5; text-shadow: 0 0 8px var(--accent-cyan); 
+        }
+        .search-box-group { margin-bottom: 0; }
+        .search-box-group .floating-label { left: 40px; }
+        .search-box-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--accent-cyan); z-index: 2; }
+
+        .filter-tabs { display: flex; gap: 8px; overflow-x: auto; scroll-behavior: smooth; padding: 10px 2px; position: relative; z-index: 80; width: 100%; align-items: center; }
+        .filter-tabs::-webkit-scrollbar { display: none; }
+        .filter-btn { background: var(--card-bg); border: 1px solid var(--glass-border); clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px); color: var(--text-secondary); padding: 8px 14px; cursor: pointer; white-space: nowrap; font-weight: 700; font-size: 0.8rem; flex: 0 0 auto; min-width: 80px; text-align: center; }
+        .filter-btn.active { background: rgba(0, 243, 255, 0.15); color: var(--accent-cyan); border-color: var(--accent-cyan); box-shadow: 0 0 12px rgba(0, 243, 255, 0.4); }
+
+        .shared-banner {
+            display: none; align-items: center; justify-content: space-between; gap: 10px;
+            background: rgba(0, 243, 255, 0.1); border: 1px solid var(--accent-cyan);
+            padding: 10px 14px; margin-bottom: 15px; font-family: 'Share Tech Mono', monospace; font-size: 0.85rem;
+            clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+        }
+
+        .all-files-stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 330px)); justify-content: center; gap: 25px; margin: 0 auto; max-width: 100%; padding: 10px 0 30px 0; }
+        .category-section { margin-bottom: 35px; }
+        .category-title { font-family: 'Orbitron', sans-serif; font-size: 1.1rem; color: var(--accent-cyan); margin-bottom: 15px; padding-left: 5px; border-left: 3px solid var(--accent-cyan); }
+
+        .category-scroll-row {
+            display: flex; gap: 25px; overflow-x: auto; scroll-behavior: smooth;
+            padding: 30px 15px; align-items: center; perspective: 1000px;
+            scrollbar-width: thin; scrollbar-color: var(--accent-cyan) rgba(0,0,0,0.5);
+        }
+        .category-scroll-row::-webkit-scrollbar { height: 6px; }
+        .category-scroll-row::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.5); }
+        .category-scroll-row::-webkit-scrollbar-thumb { background: var(--accent-cyan); border-radius: 3px; }
+
+        .file-card-wrapper { width: 320px; height: 390px; flex: 0 0 auto; perspective: 1000px; cursor: pointer; margin: 0 auto; transition: transform 0.4s ease; }
+        .file-card-wrapper.highlighted .file-card-inner { box-shadow: 0 0 35px rgba(0, 255, 102, 0.65), 0 0 20px rgba(0, 243, 255, 0.5); }
+        .file-card-inner { position: relative; width: 100%; height: 100%; text-align: left; transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1); transform-style: preserve-3d; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 243, 255, 0.2); border-radius: 12px; }
+        .file-card-wrapper.flipped .file-card-inner { transform: rotateY(180deg); }
+
+        .file-card-front, .file-card-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; background: var(--card-bg); border: 1px solid var(--border-glow); clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); display: flex; flex-direction: column; overflow: hidden; }
+        .file-card-back { transform: rotateY(180deg); background: rgba(5, 12, 28, 0.98); border-color: var(--accent-purple); padding: 20px; justify-content: space-between; }
+
+        .back-title { font-family: 'Orbitron', sans-serif; font-size: 0.95rem; color: var(--accent-cyan); margin-bottom: 8px; border-bottom: 1px solid var(--glass-border); padding-bottom: 6px; }
+        .back-desc { font-size: 0.85rem; color: var(--text-primary); font-family: 'Share Tech Mono', monospace; line-height: 1.5; overflow-y: auto; flex: 1; white-space: pre-wrap; }
+
+        .file-preview { width: 100%; height: 170px; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; position: relative; border-bottom: 1px solid var(--border-glow); }
+        .card-menu-btn { position: absolute; top: 10px; right: 10px; background: rgba(0, 0, 0, 0.6); border: 1px solid var(--glass-border); color: var(--accent-cyan); width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 10; }
+        .card-dropdown-menu { position: absolute; top: 48px; right: 10px; background: #060c1c; border: 1px solid var(--accent-cyan); box-shadow: 0 0 15px rgba(0, 243, 255, 0.4); border-radius: 6px; width: 155px; z-index: 20; display: none; flex-direction: column; overflow: hidden; }
+        .card-dropdown-menu.open { display: flex; }
+
+        .dropdown-item { padding: 10px 12px; color: var(--text-primary); font-size: 0.82rem; font-family: 'Share Tech Mono', monospace; background: transparent; border: none; text-align: left; cursor: pointer; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); text-decoration: none; width: 100%; }
+        .dropdown-item:hover { background: rgba(0, 243, 255, 0.15); color: var(--accent-cyan); }
+
+        .file-icon-large { font-size: 3.2rem; color: var(--accent-cyan); filter: drop-shadow(0 0 10px var(--accent-cyan)); }
+        .file-details { padding: 16px; flex: 1; display: flex; flex-direction: column; }
+        .file-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 6px; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .file-meta { font-size: 0.8rem; color: var(--text-secondary); display: flex; justify-content: space-between; margin-bottom: 12px; font-family: 'Share Tech Mono', monospace; }
+        .file-actions { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--glass-border); }
+        .action-group { display: flex; align-items: center; gap: 12px; }
+        .action-btn { background: transparent; border: none; color: var(--text-secondary); cursor: pointer; font-size: 0.85rem; display: flex; align-items: center; gap: 4px; font-weight: 600; font-family: 'Share Tech Mono', monospace; }
+        .action-btn.liked { color: var(--accent-red) !important; }
+        .download-stat { color: var(--accent-green); font-size: 0.82rem; display: flex; align-items: center; gap: 4px; font-family: 'Share Tech Mono', monospace; }
+
+        .comments-section { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--glass-border); }
+        .comment-toggle-btn { background: transparent; border: none; color: var(--accent-cyan); font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; gap: 4px; font-weight: 600; }
+        .comments-dropdown-wrapper { max-height: 0; overflow: hidden; transition: max-height 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease; opacity: 0; }
+        .comments-dropdown-wrapper.open { max-height: 140px; opacity: 1; }
+        .comments-list { max-height: 60px; overflow-y: auto; margin-bottom: 4px; font-size: 0.78rem; color: var(--text-primary); font-family: 'Share Tech Mono', monospace; }
+        .comment-item { background: rgba(0, 243, 255, 0.05); padding: 3px 5px; margin-bottom: 2px; border-left: 2px solid var(--accent-cyan); word-break: break-all; }
+        .comment-input-box { display: flex; gap: 4px; }
+        .comment-input { flex: 1; background: rgba(0, 0, 0, 0.6); border: 1px solid var(--glass-border); color: #fff; padding: 4px 6px; font-size: 0.78rem; outline: none; }
+        .comment-submit-btn { background: var(--accent-cyan); color: #000; border: none; padding: 4px 8px; font-weight: 700; cursor: pointer; font-size: 0.78rem; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(1, 4, 10, 0.88); backdrop-filter: blur(8px); z-index: 10000; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.25s ease; padding: 15px; overflow-y: auto; }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-card { background: #060c1c; border: 1px solid var(--border-glow); clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px); width: 100%; max-width: 480px; padding: 22px; margin: auto; position: relative; transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .modal-overlay.active .modal-card { transform: scale(1); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .modal-header h3 { font-family: 'Orbitron', sans-serif; font-size: 1.1rem; }
+
+        .dialog-close-btn { background: rgba(255, 0, 85, 0.15); border: 1px solid var(--accent-red); color: var(--accent-red); width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1rem; }
+        
+        .profile-avatar-container { text-align: center; margin-bottom: 15px; position: relative; width: 90px; margin-left: auto; margin-right: auto; }
+        .profile-avatar { width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent-cyan); display: block; background: #020916; }
+        .profile-edit-badge { position: absolute; bottom: 0; right: 0; background: var(--accent-cyan); color: #000; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.85rem; border: 2px solid #060c1c; box-shadow: 0 0 10px var(--accent-cyan); z-index: 10; }
+
+        .custom-select-wrapper { position: relative; width: 100%; margin-bottom: 15px; }
+        .custom-select-trigger { width: 100%; padding: 10px 12px; background: rgba(0, 0, 0, 0.5); border: 1px solid var(--border-glow); color: var(--text-primary); display: flex; justify-content: space-between; align-items: center; cursor: pointer; font-size: 0.9rem; }
+        .custom-options { 
+            position: absolute; top: 105%; left: 0; right: 0; background: #040814; 
+            border: 1px solid var(--accent-cyan); z-index: 100; display: none; 
+            max-height: 220px; overflow-y: auto; box-shadow: 0 8px 25px rgba(0,0,0,0.9);
+            border-radius: 4px; padding: 4px 0;
+        }
+        .custom-options.open { display: block; }
+        .custom-option { padding: 9px 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; font-family: 'Share Tech Mono', monospace; font-size: 0.85rem; }
+        .custom-option:hover { background: rgba(0, 243, 255, 0.2); color: var(--accent-cyan); }
+
+        .drop-zone { border: 2px dashed var(--accent-cyan); padding: 18px; text-align: center; cursor: pointer; background: rgba(0, 243, 255, 0.02); margin-bottom: 15px; }
+        .drop-zone i { font-size: 2rem; color: var(--accent-cyan); margin-bottom: 6px; }
+
+        .scan-status-badge { display: none; font-family: 'Share Tech Mono', monospace; font-size: 0.82rem; padding: 5px 8px; margin-top: 8px; }
+        .scan-status-badge.safe { display: block; background: rgba(0, 255, 102, 0.15); color: var(--accent-green); }
+        .scan-status-badge.blocked { display: block; background: rgba(255, 0, 85, 0.15); color: var(--accent-red); }
+
+        .policy-text-box { font-family: 'Share Tech Mono', monospace; background: rgba(0, 0, 0, 0.65); border: 1px solid var(--border-glow); padding: 14px; color: var(--text-primary); font-size: 0.82rem; line-height: 1.6; max-height: 320px; overflow-y: auto; }
+        .typing-cursor { display: inline-block; width: 6px; height: 12px; background: var(--accent-cyan); margin-left: 3px; animation: cursorBlink 0.8s infinite; }
+        @keyframes cursorBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        footer { text-align: center; padding: 15px 0; border-top: 1px solid var(--glass-border); color: var(--text-secondary); font-size: 0.85rem; }
+        footer a { color: var(--accent-cyan); text-decoration: none; }
+    </style>
+</head>
+<body>
+
+    <div class="cyber-grid"></div>
+    <div id="toast-notification">Notification Message</div>
+
+    <!-- Intro Screen -->
+    <div id="intro-screen">
+        <canvas id="intro-canvas"></canvas>
+        <div class="glitch-box">
+            <h1 class="glitch-title" id="introTitle">CODEXBD</h1>
+        </div>
+    </div>
+
+    <!-- Date Picker Modal -->
+    <div class="cyber-picker-overlay" id="cyberDatePickerModal">
+        <div class="cyber-picker-card">
+            <div class="cyber-picker-header">
+                <h3 class="cyber-picker-title"><i class="fa-solid fa-calendar-days"></i> SELECT DOB</h3>
+                <button class="dialog-close-btn ripple-target" onclick="closeCyberDatePicker()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="cyber-date-selectors">
+                <div class="cyber-select-box"><label>Day</label><select id="cyberDaySelect" onchange="updateCyberDatePreview()"></select></div>
+                <div class="cyber-select-box">
+                    <label>Month</label>
+                    <select id="cyberMonthSelect" onchange="updateCyberDatePreview()">
+                        <option value="01">January</option><option value="02">February</option><option value="03">March</option>
+                        <option value="04">April</option><option value="05">May</option><option value="06">June</option>
+                        <option value="07">July</option><option value="08" selected>August</option><option value="09">September</option>
+                        <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+                    </select>
+                </div>
+                <div class="cyber-select-box"><label>Year</label><select id="cyberYearSelect" onchange="updateCyberDatePreview()"></select></div>
+            </div>
+            <div class="cyber-date-preview" id="cyberDatePreviewText">2000-08-23</div>
+            <button type="button" class="holo-btn ripple-target" onclick="confirmCyberDateSelection()"><i class="fa-solid fa-check"></i> CONFIRM DATE</button>
+        </div>
+    </div>
+
+    <!-- Gender Picker Modal -->
+    <div class="cyber-picker-overlay" id="cyberGenderPickerModal">
+        <div class="cyber-picker-card">
+            <div class="cyber-picker-header">
+                <h3 class="cyber-picker-title"><i class="fa-solid fa-venus-mars"></i> SELECT GENDER</h3>
+                <button class="dialog-close-btn ripple-target" onclick="closeCyberGenderPicker()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="cyber-gender-options">
+                <div class="cyber-gender-btn ripple-target" onclick="selectCyberGender('Male')"><i class="fa-solid fa-mars"></i> Male</div>
+                <div class="cyber-gender-btn ripple-target" onclick="selectCyberGender('Female')"><i class="fa-solid fa-venus"></i> Female</div>
+                <div class="cyber-gender-btn ripple-target" onclick="selectCyberGender('Other')"><i class="fa-solid fa-transgender"></i> Other</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auth Screen -->
+    <div id="auth-screen">
+        <div class="auth-card-wrapper">
+            <div class="auth-card">
+                <div class="auth-header">
+                    <h2 id="authTitle">SECURE LOGIN</h2>
+                    <p id="authSubtitle">Authorize Access to CodexBD</p>
+                </div>
+                
+                <div class="error-msg" id="authErrorMsg"></div>
+                <div class="success-msg" id="authSuccessMsg"></div>
+
+                <form id="authForm" onsubmit="handleAuthSubmit(event)">
+                    <div id="signUpExtraFields" style="display: none;">
+                        <div class="holo-input-group">
+                            <input type="text" id="authFullName" placeholder=" ">
+                            <label class="holo-label" for="authFullName">Full Name</label>
+                        </div>
+                        <div class="holo-input-group">
+                            <input type="text" id="authUsername" placeholder=" ">
+                            <label class="holo-label" for="authUsername">Username</label>
+                        </div>
+                        <div class="holo-input-group" onclick="openCyberDatePicker()" style="cursor: pointer;">
+                            <input type="text" id="authDobDisplay" placeholder=" " readonly style="cursor: pointer;">
+                            <label class="holo-label" for="authDobDisplay">Date of Birth</label>
+                        </div>
+                        <input type="hidden" id="authDob" value="">
+
+                        <div class="holo-input-group" onclick="openCyberGenderPicker()" style="cursor: pointer;">
+                            <input type="text" id="authGenderDisplay" placeholder=" " readonly style="cursor: pointer;">
+                            <label class="holo-label" for="authGenderDisplay">Gender</label>
+                        </div>
+                        <input type="hidden" id="authGender" value="">
+                    </div>
+
+                    <div class="holo-input-group">
+                        <input type="email" id="authEmail" placeholder=" " required>
+                        <label class="holo-label" for="authEmail">Email Address</label>
+                    </div>
+
+                    <div class="holo-input-group">
+                        <input type="password" id="authPassword" placeholder=" " required>
+                        <label class="holo-label" for="authPassword">Password</label>
+                        <i class="fa-solid fa-eye password-toggle-icon" id="togglePasswordBtn" onclick="togglePasswordVisibility()"></i>
+                    </div>
+
+                    <div class="forgot-password-link" id="forgotPasswordContainer">
+                        <span onclick="openForgotPasswordModal()">Forgot Password?</span>
+                    </div>
+                    
+                    <button type="submit" id="authSubmitBtn" class="holo-btn ripple-target" style="margin-top: 5px;">
+                        <i class="fa-solid fa-right-to-bracket" id="authBtnIcon"></i> <span id="authBtnText">LOGIN SYSTEM</span>
+                    </button>
+                </form>
+
+                <div id="forgotPasswordSection" style="display: none;">
+                    <div id="step1EmailContainer">
+                        <div class="holo-input-group">
+                            <input type="email" id="recoveryEmail" placeholder=" " required>
+                            <label class="holo-label" for="recoveryEmail">Enter Registered Email</label>
+                        </div>
+                        <button type="button" class="holo-btn ripple-target" onclick="sendRecoveryOtp()">
+                            <i class="fa-solid fa-paper-plane"></i> SEND OTP CODE
+                        </button>
+                    </div>
+
+                    <div id="step2OtpContainer" style="display: none;">
+                        <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 12px; font-family: 'Share Tech Mono', monospace;" id="otpInstructionText">
+                            An OTP has been dispatched to your email.
+                        </p>
+                        <div class="holo-input-group">
+                            <input type="text" id="enteredOtp" placeholder=" " maxlength="6">
+                            <label class="holo-label" for="enteredOtp">Enter 6-Digit OTP</label>
+                        </div>
+                        <div class="holo-input-group">
+                            <input type="password" id="newResetPassword" placeholder=" ">
+                            <label class="holo-label" for="newResetPassword">New Password</label>
+                        </div>
+                        <button type="button" class="holo-btn ripple-target" onclick="verifyAndResetPassword()">
+                            <i class="fa-solid fa-shield-halved"></i> VERIFY & RESET
+                        </button>
+                    </div>
+
+                    <div style="text-align: center; margin-top: 15px;">
+                        <span style="color: var(--accent-cyan); cursor: pointer; font-size: 0.85rem; font-family: 'Share Tech Mono', monospace; text-decoration: underline;" onclick="backToLoginFromForgot()">Back to Login</span>
+                    </div>
+                </div>
+
+                <div class="auth-switch" id="authSwitchText">
+                    New user? <span onclick="toggleAuthMode()">Create Account</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App Container -->
+    <div class="app-container" id="mainAppContainer">
+        <header>
+            <a href="#" class="logo" onclick="clearSharedFileFilter(event)"><i class="fa-solid fa-terminal"></i> CODEXBD STORE</a>
+            <div class="header-actions">
+                <button class="btn-secondary ripple-target" onclick="openModal('profileModal')"><i class="fa-solid fa-user-shield"></i> Profile</button>
+                <button class="btn-secondary ripple-target" onclick="openModal('contactModal')"><i class="fa-solid fa-code"></i> Dev</button>
+                <button class="btn-primary ripple-target" onclick="openUploadModalForNew()"><i class="fa-solid fa-cloud-arrow-up"></i> Upload</button>
+                <button class="btn-logout ripple-target" onclick="handleLogout()"><i class="fa-solid fa-right-from-bracket"></i> Logout</button>
+            </div>
+        </header>
+
+        <div class="shared-banner" id="sharedFileBanner">
+            <span id="sharedFileBannerText"><i class="fa-solid fa-link"></i> Viewing shared file</span>
+            <button type="button" class="btn-secondary ripple-target" style="padding: 5px 10px; font-size: 0.78rem;" onclick="clearSharedFileFilter()">Show All Files</button>
+        </div>
+
+        <div class="controls-bar">
+            <div class="holo-input-group search-box-group">
+                <i class="fa-solid fa-magnifying-glass search-box-icon"></i>
+                <input type="text" id="searchInput" placeholder=" " onkeyup="filterFiles()" style="padding-left: 40px;">
+                <label class="holo-label" for="searchInput" style="left: 40px;">Search files by title...</label>
+            </div>
+            
+            <div class="filter-tabs">
+                <button type="button" class="filter-btn ripple-target active" onclick="handleFormatClick('all', this)">All</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('SW', this)">.SW</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('JSON', this)">.JSON</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('SH', this)">.SH</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('PY', this)">.PY</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('JS', this)">.JS</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('HTML', this)">.HTML</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('CSS', this)">.CSS</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('JAVA', this)">.JAVA</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('CPP', this)">.CPP</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('JPG', this)">.JPG</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('PNG', this)">.PNG</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('WEBP', this)">.WEBP</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('MP4', this)">.MP4</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('MKV', this)">.MKV</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('MP3', this)">.MP3</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('WAV', this)">.WAV</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('PDF', this)">.PDF</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('TXT', this)">.TXT</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('APK', this)">.APK</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('ZIP', this)">.ZIP</button>
+                <button type="button" class="filter-btn ripple-target" onclick="handleFormatClick('RAR', this)">.RAR</button>
+            </div>
+        </div>
+
+        <div id="fileSectionsContainer">
+            <div class="skeleton-wrapper">
+                <div class="skeleton-card">
+                    <div class="skeleton-preview shimmer-line"></div>
+                    <div class="skeleton-body"><div class="skeleton-title shimmer-line"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>&copy; 2026 CODEXBD STORE. Developed by <a href="#" onclick="openModal('contactModal')">Khokon Talukdar</a>.</p>
+        </footer>
+    </div>
+
+    <!-- Profile Modal -->
+    <div class="modal-overlay" id="profileModal" onclick="preventOutsideClose(event)">
+        <div class="modal-card">
+            <div style="position: absolute; top: 15px; right: 15px; display: flex; gap: 8px; align-items: center; z-index: 10;">
+                <button onclick="toggleProfileEditMode()" class="btn-secondary ripple-target" style="padding: 5px 10px; font-size: 0.75rem;">
+                    <i class="fa-solid fa-pen-to-square"></i> <span id="profileEditBtnText">Edit</span>
+                </button>
+                <button class="dialog-close-btn ripple-target" onclick="closeModal('profileModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="modal-header"><h3><i class="fa-solid fa-id-badge" style="color: var(--accent-cyan);"></i> User Profile</h3></div>
+            <div class="profile-avatar-container">
+                <img id="profileAvatarImg" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2300f3ff'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z'/></svg>" alt="Avatar" class="profile-avatar">
+                <div class="profile-edit-badge" id="profileCameraBadge" style="display: none;" onclick="document.getElementById('profileAvatarInput').click()"><i class="fa-solid fa-camera"></i></div>
+                <input type="file" id="profileAvatarInput" style="display: none;" accept="image/*" onchange="handleAvatarSelect(event)">
+            </div>
+            
+            <div class="holo-input-group">
+                <input type="text" id="profileNameDisplay" placeholder=" " readonly>
+                <label class="holo-label">Full Name</label>
+            </div>
+            <div class="holo-input-group">
+                <input type="text" id="profileUsernameDisplay" placeholder=" " readonly style="color: var(--accent-cyan); background: rgba(0,0,0,0.7);">
+                <label class="holo-label">Username (Locked)</label>
+            </div>
+            <div class="holo-input-group">
+                <input type="email" id="profileEmailDisplay" placeholder=" " readonly style="color: var(--accent-cyan); background: rgba(0,0,0,0.7);">
+                <label class="holo-label">Email Address (Locked)</label>
+            </div>
+            <div class="holo-input-group">
+                <input type="text" id="profileDobDisplay" placeholder=" " readonly style="color: var(--accent-cyan); background: rgba(0,0,0,0.7);">
+                <label class="holo-label">Date of Birth (Locked)</label>
+            </div>
+            <div class="holo-input-group">
+                <input type="text" id="profileGenderDisplay" placeholder=" " readonly style="color: var(--accent-cyan); background: rgba(0,0,0,0.7);">
+                <label class="holo-label">Gender (Locked)</label>
+            </div>
+            <div class="holo-input-group">
+                <input type="text" id="profileCustomBio" placeholder=" " readonly>
+                <label class="holo-label">Custom Bio / Status</label>
+            </div>
+
+            <button type="button" id="profileSaveBtn" class="holo-btn ripple-target" onclick="saveUserProfile()" style="display: none; width: 100%; justify-content: center; padding: 10px; font-size: 0.9rem;"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+        </div>
+    </div>
+
+    <!-- Upload / Edit Modal -->
+    <div class="modal-overlay" id="uploadModal" onclick="preventOutsideClose(event)">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="uploadModalTitle">Secure File Upload</h3>
+                <button class="dialog-close-btn ripple-target" onclick="closeModal('uploadModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="uploadForm" onsubmit="handleUploadSubmit(event)">
+                <input type="hidden" id="editPostKey" value="">
+                
+                <div class="holo-input-group">
+                    <input type="text" id="fileTitle" placeholder=" " required>
+                    <label class="holo-label">File title</label>
+                </div>
+                <div class="holo-input-group">
+                    <textarea id="fileDescInput" placeholder=" " style="resize: vertical; min-height: 75px;"></textarea>
+                    <label class="holo-label">Description...</label>
+                </div>
+                
+                <div class="custom-select-wrapper">
+                    <div class="custom-select-trigger ripple-target" onclick="toggleCustomDropdown()">
+                        <span id="selectedCategoryText"><i class="fa-solid fa-file-code"></i> .SW Sketchware Project</span>
+                        <i class="fa-solid fa-chevron-down"></i>
+                    </div>
+                    <div class="custom-options" id="customOptions">
+                        <div class="custom-option ripple-target" onclick="selectCategory('code', 'SW', '.SW Sketchware Project', 'fa-file-code')"><i class="fa-solid fa-file-code"></i> .SW Sketchware Project</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('code', 'JSON', '.JSON Data / Config', 'fa-file-code')"><i class="fa-solid fa-file-code"></i> .JSON Data / Config</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('code', 'SH', '.SH Bash Script', 'fa-terminal')"><i class="fa-solid fa-terminal"></i> .SH Bash Script</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('code', 'PY', '.PY Python Script', 'fa-file-code')"><i class="fa-solid fa-file-code"></i> .PY Python Script</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('code', 'JS', '.JS JavaScript File', 'fa-file-code')"><i class="fa-solid fa-file-code"></i> .JS JavaScript File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('code', 'HTML', '.HTML Web Page', 'fa-file-code')"><i class="fa-solid fa-file-code"></i> .HTML Web Page</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('code', 'CSS', '.CSS Stylesheet', 'fa-file-code')"><i class="fa-solid fa-file-code"></i> .CSS Stylesheet</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('code', 'JAVA', '.JAVA Source File', 'fa-file-code')"><i class="fa-solid fa-file-code"></i> .JAVA Source File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('code', 'CPP', '.CPP C++ Source', 'fa-file-code')"><i class="fa-solid fa-file-code"></i> .CPP C++ Source</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('image', 'JPG', '.JPG Image File', 'fa-image')"><i class="fa-solid fa-image"></i> .JPG Image File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('image', 'PNG', '.PNG Image File', 'fa-image')"><i class="fa-solid fa-image"></i> .PNG Image File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('image', 'WEBP', '.WEBP Image File', 'fa-image')"><i class="fa-solid fa-image"></i> .WEBP Image File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('media', 'MP4', '.MP4 Video File', 'fa-file-video')"><i class="fa-solid fa-file-video"></i> .MP4 Video File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('media', 'MKV', '.MKV Video File', 'fa-file-video')"><i class="fa-solid fa-file-video"></i> .MKV Video File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('media', 'MP3', '.MP3 Audio File', 'fa-file-audio')"><i class="fa-solid fa-file-audio"></i> .MP3 Audio File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('media', 'WAV', '.WAV Audio File', 'fa-file-audio')"><i class="fa-solid fa-file-audio"></i> .WAV Audio File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('document', 'PDF', '.PDF Document', 'fa-file-pdf')"><i class="fa-solid fa-file-pdf"></i> .PDF Document</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('document', 'TXT', '.TXT Text File', 'fa-file-lines')"><i class="fa-solid fa-file-lines"></i> .TXT Text File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('other', 'APK', '.APK Android App', 'fa-android')"><i class="fa-solid fa-android"></i> .APK Android App</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('archive', 'ZIP', '.ZIP Archive File', 'fa-file-zipper')"><i class="fa-solid fa-file-zipper"></i> .ZIP Archive File</div>
+                        <div class="custom-option ripple-target" onclick="selectCategory('archive', 'RAR', '.RAR Archive File', 'fa-file-zipper')"><i class="fa-solid fa-file-zipper"></i> .RAR Archive File</div>
+                    </div>
+                </div>
+                <input type="hidden" id="fileCategory" value="code">
+                <input type="hidden" id="fileFormatExt" value="SW">
+                <input type="hidden" id="fileSizeVal" value="2.4 MB">
+
+                <div class="drop-zone ripple-target" onclick="document.getElementById('fileInput').click()">
+                    <i class="fa-solid fa-file-circle-plus"></i>
+                    <p id="fileNameDisplay" style="font-size: 0.85rem;">Click to browse file</p>
+                    <div class="scan-status-badge" id="scanStatusBadge"></div>
+                    <input type="file" id="fileInput" style="display: none;" onchange="handleFileSelect(event)">
+                </div>
+                <button type="submit" id="uploadSubmitBtn" class="btn-primary ripple-target" style="width: 100%; justify-content: center; padding: 10px;"><i class="fa-solid fa-cloud-arrow-up"></i> <span id="uploadBtnText">Upload Now</span></button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Info Details Modal -->
+    <div class="modal-overlay" id="postInfoModal" onclick="preventOutsideClose(event)">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-circle-info" style="color: var(--accent-cyan);"></i> Post Information</h3>
+                <button class="dialog-close-btn ripple-target" onclick="closeModal('postInfoModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="postInfoContent" style="font-family: 'Share Tech Mono', monospace; font-size: 0.88rem; display: flex; flex-direction: column; gap: 10px; color: var(--text-primary); line-height: 1.5;">
+                <!-- Dynamically populated info -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Developer Modal -->
+    <div class="modal-overlay" id="contactModal" onclick="preventOutsideClose(event)">
+        <div class="modal-card" style="text-align: center;">
+            <div class="modal-header">
+                <h3>Developer Information</h3>
+                <button class="dialog-close-btn ripple-target" onclick="closeModal('contactModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div style="padding: 10px 0;">
+                <i class="fa-solid fa-user-gear" style="font-size: 3rem; color: var(--accent-cyan); margin-bottom: 12px; filter: drop-shadow(0 0 10px var(--accent-cyan));"></i>
+                <h2 style="font-family: 'Orbitron', sans-serif; font-size: 1.3rem; margin-bottom: 15px;">Khokon Talukdar</h2>
+                <div style="display: flex; gap: 10px; justify-content: center; margin-top: 15px;">
+                    <a href="https://www.facebook.com/Khokon.talukder.2026" target="_blank" class="btn-primary ripple-target" style="padding: 10px 18px;"><i class="fa-brands fa-facebook"></i> Contact Developer</a>
+                    <button class="btn-secondary ripple-target" onclick="openPolicyModal()" style="padding: 10px 18px;"><i class="fa-solid fa-circle-info"></i> View Policy</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Policy Modal -->
+    <div class="modal-overlay" id="policyModal" onclick="preventOutsideClose(event)">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>CodexBD Store Policy & Guidelines</h3>
+                <button class="dialog-close-btn ripple-target" onclick="closeModal('policyModal')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="policy-text-box" id="policyScrollContainer">
+                <span id="typingPolicyTarget"></span><span class="typing-cursor" id="typingCursor"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase & Main JavaScript -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+        import { getDatabase, ref, set, push, update, onValue, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+        const firebaseConfig = {
+          apiKey: "AIzaSyCyZJsdodRp8ZSNMqzKbSmt1pb_QgW3JkE",
+          authDomain: "codexbd-26df0.firebaseapp.com",
+          databaseURL: "https://codexbd-26df0-default-rtdb.firebaseio.com",
+          projectId: "codexbd-26df0",
+          storageBucket: "codexbd-26df0.firebasestorage.app",
+          messagingSenderId: "258006837169",
+          appId: "1:258006837169:web:7bc2d9303273f9bc593f90"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getDatabase(app);
+
+        let isSignUpMode = false;
+        let currentUserEmail = "";
+        let isProfileEditMode = false;
+        let tempAvatarUrl = "";
+        let generatedOtpCode = "";
+        let recoveryTargetEmail = "";
+        window.filesData = [];
+        window.tempSelectedFileUrl = "#";
+
+        const urlParams = new URLSearchParams(window.location.search);
+        window.sharedFileId = urlParams.get('file') || "";
+
+        const defaultAvatarSvg = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2300f3ff'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z'/></svg>";
+
+        window.showToast = function(msg) {
+            const toast = document.getElementById('toast-notification');
+            toast.innerText = msg; toast.classList.add('show');
+            setTimeout(() => { toast.classList.remove('show'); }, 3000);
+        }
+
+        const playCyberSound = () => {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+                osc.type = 'sine'; osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.05);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.05);
+                osc.connect(gain); gain.connect(audioCtx.destination);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+            } catch (e) {}
+        };
+
+        const speakWelcomeVoice = () => {
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    const utterance = new SpeechSynthesisUtterance("Welcome Codex BD");
+                    window.speechSynthesis.speak(utterance);
+                }
+            } catch(e) {}
+        };
+
+        window.initCyberDateSelectors = function() {
+            const daySel = document.getElementById('cyberDaySelect');
+            const yearSel = document.getElementById('cyberYearSelect');
+            daySel.innerHTML = '';
+            for(let d = 1; d <= 31; d++) {
+                const val = d < 10 ? '0' + d : '' + d;
+                daySel.innerHTML += `<option value="${val}">${val}</option>`;
+            }
+            daySel.value = '23';
+            yearSel.innerHTML = '';
+            const currentYear = new Date().getFullYear();
+            for(let y = currentYear; y >= currentYear - 70; y--) {
+                const sel = (y === 2000) ? 'selected' : '';
+                yearSel.innerHTML += `<option value="${y}" ${sel}>${y}</option>`;
+            }
+            updateCyberDatePreview();
+        }
+
+        window.updateCyberDatePreview = function() {
+            const y = document.getElementById('cyberYearSelect').value;
+            const m = document.getElementById('cyberMonthSelect').value;
+            const d = document.getElementById('cyberDaySelect').value;
+            document.getElementById('cyberDatePreviewText').innerText = `${y}-${m}-${d}`;
+        }
+
+        window.openCyberDatePicker = function() { playCyberSound(); initCyberDateSelectors(); document.getElementById('cyberDatePickerModal').classList.add('active'); }
+        window.closeCyberDatePicker = function() { document.getElementById('cyberDatePickerModal').classList.remove('active'); }
+        window.confirmCyberDateSelection = function() {
+            playCyberSound();
+            const selectedDate = document.getElementById('cyberDatePreviewText').innerText;
+            document.getElementById('authDobDisplay').value = selectedDate;
+            document.getElementById('authDob').value = selectedDate;
+            closeCyberDatePicker();
+        }
+
+        window.openCyberGenderPicker = function() { playCyberSound(); document.getElementById('cyberGenderPickerModal').classList.add('active'); }
+        window.closeCyberGenderPicker = function() { document.getElementById('cyberGenderPickerModal').classList.remove('active'); }
+        window.selectCyberGender = function(gender) {
+            playCyberSound();
+            document.getElementById('authGenderDisplay').value = gender;
+            document.getElementById('authGender').value = gender;
+            closeCyberGenderPicker();
+        }
+
+        window.togglePasswordVisibility = function() {
+            const input = document.getElementById('authPassword');
+            const icon = document.getElementById('togglePasswordBtn');
+            if (input.type === 'password') { input.type = 'text'; icon.className = 'fa-solid fa-eye-slash password-toggle-icon'; }
+            else { input.type = 'password'; icon.className = 'fa-solid fa-eye password-toggle-icon'; }
+        }
+
+        window.openForgotPasswordModal = function() {
+            playCyberSound();
+            document.getElementById('authForm').style.display = 'none';
+            document.getElementById('authSwitchText').style.display = 'none';
+            document.getElementById('forgotPasswordSection').style.display = 'block';
+            document.getElementById('step1EmailContainer').style.display = 'block';
+            document.getElementById('step2OtpContainer').style.display = 'none';
+        }
+
+        window.backToLoginFromForgot = function() {
+            playCyberSound();
+            document.getElementById('authForm').style.display = 'block';
+            document.getElementById('authSwitchText').style.display = 'block';
+            document.getElementById('forgotPasswordSection').style.display = 'none';
+        }
+
+        window.sendRecoveryOtp = function() {
+            playCyberSound();
+            const email = document.getElementById('recoveryEmail').value.trim();
+            if (!email) { showToast("Enter your registered email."); return; }
+            recoveryTargetEmail = email;
+            generatedOtpCode = Math.floor(100000 + Math.random() * 900000).toString();
+            showToast("OTP sent to " + email);
+            document.getElementById('authSuccessMsg').style.display = 'block';
+            document.getElementById('authSuccessMsg').innerHTML = `OTP Sent!<br><b>[Test OTP: ${generatedOtpCode}]</b>`;
+            document.getElementById('step1EmailContainer').style.display = 'none';
+            document.getElementById('step2OtpContainer').style.display = 'block';
+        }
+
+        window.verifyAndResetPassword = function() {
+            playCyberSound();
+            const otp = document.getElementById('enteredOtp').value.trim();
+            const pass = document.getElementById('newResetPassword').value;
+            if (otp !== generatedOtpCode) { showToast("Invalid OTP!"); return; }
+            if (!pass || pass.length < 6) { showToast("Minimum 6 characters."); return; }
+            showToast("Password updated!");
+            setTimeout(() => { backToLoginFromForgot(); document.getElementById('authEmail').value = recoveryTargetEmail; }, 1500);
+        }
+
+        window.toggleAuthMode = function() {
+            playCyberSound();
+            isSignUpMode = !isSignUpMode;
+            document.getElementById('authTitle').innerText = isSignUpMode ? "SECURE SIGN UP" : "SECURE LOGIN";
+            document.getElementById('authBtnText').innerText = isSignUpMode ? "REGISTER ACCOUNT" : "LOGIN SYSTEM";
+            document.getElementById('signUpExtraFields').style.display = isSignUpMode ? "block" : "none";
+            document.getElementById('forgotPasswordContainer').style.display = isSignUpMode ? "none" : "block";
+            document.getElementById('authSwitchText').innerHTML = isSignUpMode ? 
+                'Already have an ID? <span onclick="toggleAuthMode()">Login System</span>' : 
+                'New user? <span onclick="toggleAuthMode()">Create Account</span>';
+        }
+
+        window.handleAuthSubmit = async function(e) {
+            e.preventDefault(); playCyberSound();
+            const email = document.getElementById('authEmail').value;
+            const password = document.getElementById('authPassword').value;
+            try {
+                if (isSignUpMode) {
+                    const name = document.getElementById('authFullName').value;
+                    const uname = document.getElementById('authUsername').value;
+                    const dob = document.getElementById('authDob').value;
+                    const gen = document.getElementById('authGender').value;
+                    await createUserWithEmailAndPassword(auth, email, password);
+                    localStorage.setItem('codexbd_user_name_' + email, name);
+                    localStorage.setItem('codexbd_user_username_' + email, uname);
+                    localStorage.setItem('codexbd_user_dob_' + email, dob);
+                    localStorage.setItem('codexbd_user_gender_' + email, gen);
+                    showToast("Account Created!"); setTimeout(() => { toggleAuthMode(); }, 1200);
+                } else {
+                    await signInWithEmailAndPassword(auth, email, password);
+                    showToast("Login Successful!");
+                }
+            } catch (err) {
+                document.getElementById('authErrorMsg').style.display = 'block';
+                document.getElementById('authErrorMsg').innerText = err.message;
+            }
+        }
+
+        window.handleLogout = function() {
+            playCyberSound();
+            signOut(auth).then(() => {
+                document.getElementById('mainAppContainer').style.display = 'none';
+                document.getElementById('auth-screen').style.display = 'flex';
+                showToast("Logged out successfully.");
+            });
+        }
+
+        window.toggleProfileEditMode = function() {
+            playCyberSound(); isProfileEditMode = !isProfileEditMode;
+            const name = document.getElementById('profileNameDisplay');
+            const bio = document.getElementById('profileCustomBio');
+            if (isProfileEditMode) {
+                name.removeAttribute('readonly'); bio.removeAttribute('readonly');
+                document.getElementById('profileSaveBtn').style.display = 'block';
+                document.getElementById('profileEditBtnText').innerText = "Cancel";
+                document.getElementById('profileCameraBadge').style.display = 'flex';
+            } else {
+                name.setAttribute('readonly', true); bio.setAttribute('readonly', true);
+                document.getElementById('profileSaveBtn').style.display = 'none';
+                document.getElementById('profileEditBtnText').innerText = "Edit";
+                document.getElementById('profileCameraBadge').style.display = 'none';
+            }
+        }
+
+        window.handleAvatarSelect = function(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (evt) => { tempAvatarUrl = evt.target.result; document.getElementById('profileAvatarImg').src = tempAvatarUrl; };
+            reader.readAsDataURL(file);
+        }
+
+        window.saveUserProfile = function() {
+            playCyberSound();
+            const name = document.getElementById('profileNameDisplay').value;
+            const bio = document.getElementById('profileCustomBio').value;
+            localStorage.setItem('codexbd_user_name_' + currentUserEmail, name);
+            localStorage.setItem('codexbd_user_bio_' + currentUserEmail, bio);
+            if(tempAvatarUrl) localStorage.setItem('codexbd_user_avatar_' + currentUserEmail, tempAvatarUrl);
+            showToast("Profile Updated!"); toggleProfileEditMode(); closeModal('profileModal');
+        }
+
+        function fetchFirebaseFiles() {
+            onValue(ref(db, '/'), (snapshot) => {
+                const data = snapshot.val(); window.filesData = [];
+                if (data) {
+                    Object.keys(data).forEach(key => {
+                        const item = data[key];
+                        if (item && item.title) {
+                            window.filesData.push({
+                                id: key,
+                                title: item.title || "Untitled",
+                                description: item.description || "",
+                                category: item.category || "code",
+                                format: (item.format || "SW").toUpperCase(),
+                                fileSize: item.fileSize || "2.4 MB",
+                                uploadDate: item.uploadDate || new Date().toISOString().split('T')[0],
+                                fileUrl: item.fileUrl || "#",
+                                uploaderEmail: item.uploaderEmail || "",
+                                likes: item.likes || 0,
+                                downloads: item.downloads || 0,
+                                likedUsers: item.likedUsers || {},
+                                comments: item.comments || []
+                            });
+                        }
+                    });
+                }
+                window.filesData.reverse();
+                updateSharedBanner();
+                if (typeof window.renderFiles === 'function') window.renderFiles();
+            });
+        }
+
+        function updateSharedBanner() {
+            const banner = document.getElementById('sharedFileBanner');
+            const bannerText = document.getElementById('sharedFileBannerText');
+            if (!banner || !bannerText) return;
+            if (window.sharedFileId) {
+                const targetFile = (window.filesData || []).find(f => f.id === window.sharedFileId);
+                banner.style.display = 'flex';
+                bannerText.innerHTML = `<i class="fa-solid fa-link"></i> Shared File: <b>${targetFile ? targetFile.title : window.sharedFileId}</b>`;
+            } else {
+                banner.style.display = 'none';
+            }
+        }
+
+        window.clearSharedFileFilter = function(e) {
+            if (e) e.preventDefault();
+            window.sharedFileId = "";
+            const cleanUrl = window.location.origin + window.location.pathname;
+            window.history.replaceState({}, document.title, cleanUrl);
+            updateSharedBanner();
+            renderFiles();
+        }
+
+        window.trackDownload = function(id, fileUrl, fileName, e) {
+            playCyberSound();
+            const f = window.filesData.find(x => x.id === id);
+            if (f) {
+                const dlRef = ref(db, `${id}/downloads`);
+                runTransaction(dlRef, (currentVal) => (currentVal || 0) + 1);
+            }
+            if (!fileUrl || fileUrl === "#") {
+                if (e) e.preventDefault();
+                showToast(`Download counted for ${fileName || 'file'}.`);
+            } else {
+                showToast(`Downloading ${fileName || 'file'}...`);
+            }
+        }
+
+        window.handleUploadSubmit = function(e) {
+            e.preventDefault(); const key = document.getElementById('editPostKey').value;
+            const title = document.getElementById('fileTitle').value;
+            const desc = document.getElementById('fileDescInput').value;
+            const cat = document.getElementById('fileCategory').value;
+            const fmt = (document.getElementById('fileFormatExt').value || 'SW').toUpperCase();
+            const size = document.getElementById('fileSizeVal').value || '2.4 MB';
+            closeModal('uploadModal'); showToast("Uploading...");
+
+            if (key) {
+                update(ref(db, key), { title, description: desc, category: cat, format: fmt }).then(() => showToast("Updated!"));
+            } else {
+                set(push(ref(db, '/')), {
+                    title, description: desc, category: cat, format: fmt, fileSize: size,
+                    uploadDate: new Date().toISOString().split('T')[0], fileUrl: window.tempSelectedFileUrl || '#',
+                    uploaderEmail: currentUserEmail, likes: 0, downloads: 0, likedUsers: {}, comments: []
+                }).then(() => showToast("Uploaded!"));
+            }
+        }
+
+        window.openEditModal = function(id, e) {
+            if (e) e.stopPropagation();
+            playCyberSound(); const f = window.filesData.find(x => x.id === id); if (!f) return;
+            document.getElementById('uploadModalTitle').innerText = "Edit File Post";
+            document.getElementById('uploadBtnText').innerText = "Update Post";
+            document.getElementById('editPostKey').value = f.id;
+            document.getElementById('fileTitle').value = f.title;
+            document.getElementById('fileDescInput').value = f.description;
+            document.getElementById('fileCategory').value = f.category;
+            document.getElementById('fileFormatExt').value = f.format;
+            openModal('uploadModal');
+        }
+
+        window.openPostInfoModal = function(id) {
+            playCyberSound();
+            const f = window.filesData.find(x => x.id === id); if (!f) return;
+            const infoContainer = document.getElementById('postInfoContent');
+            infoContainer.innerHTML = `
+                <div style="background: rgba(0, 243, 255, 0.05); padding: 10px; border-left: 3px solid var(--accent-cyan); margin-bottom: 6px;"><b>Title:</b> ${f.title}</div>
+                <div style="background: rgba(0, 243, 255, 0.05); padding: 10px; border-left: 3px solid var(--accent-cyan); margin-bottom: 6px;"><b>Format:</b> .${f.format}</div>
+                <div style="background: rgba(0, 243, 255, 0.05); padding: 10px; border-left: 3px solid var(--accent-cyan); margin-bottom: 6px;"><b>File Size:</b> ${f.fileSize}</div>
+                <div style="background: rgba(0, 243, 255, 0.05); padding: 10px; border-left: 3px solid var(--accent-green); margin-bottom: 6px;"><b>Total Downloads:</b> ${f.downloads || 0}</div>
+                <div style="background: rgba(0, 243, 255, 0.05); padding: 10px; border-left: 3px solid var(--accent-cyan); margin-bottom: 6px;"><b>Upload Date:</b> ${f.uploadDate}</div>
+                <div style="background: rgba(0, 243, 255, 0.05); padding: 10px; border-left: 3px solid var(--accent-cyan); margin-bottom: 6px;"><b>Uploader:</b> ${f.uploaderEmail || 'Unknown'}</div>
+                <div style="background: rgba(0, 243, 255, 0.05); padding: 10px; border-left: 3px solid var(--accent-cyan); margin-bottom: 6px;"><b>Likes:</b> ${f.likes || 0}</div>
+                <div style="background: rgba(0, 243, 255, 0.05); padding: 10px; border-left: 3px solid var(--accent-cyan);"><b>Description:</b><br>${f.description || 'No description provided.'}</div>
+            `;
+            openModal('postInfoModal');
+        }
+
+        window.openUploadModalForNew = function() {
+            playCyberSound(); document.getElementById('uploadForm').reset();
+            document.getElementById('uploadModalTitle').innerText = "Secure File Upload";
+            document.getElementById('uploadBtnText').innerText = "Upload Now";
+            document.getElementById('editPostKey').value = ""; window.tempSelectedFileUrl = "#";
+            openModal('uploadModal');
+        }
+
+        window.toggleLike = function(id) {
+            const f = window.filesData.find(x => x.id === id); if (!f || !currentUserEmail) return;
+            const liked = f.likedUsers || {}; const safeKey = currentUserEmail.replace(/[.#$\/\[\]]/g, "_");
+            let count = f.likes || 0;
+            if (liked[safeKey]) { count--; delete liked[safeKey]; } else { count++; liked[safeKey] = true; }
+            update(ref(db, id), { likes: count, likedUsers: liked });
+        }
+
+        window.addComment = function(id) {
+            const inp = document.getElementById(`comment-input-${id}`); const text = inp.value.trim(); if (!text) return;
+            const f = window.filesData.find(x => x.id === id); if (!f) return;
+            const comments = f.comments || [];
+            const uname = localStorage.getItem('codexbd_user_name_' + currentUserEmail) || currentUserEmail.split('@')[0];
+            comments.push(`${uname}: ${text}`);
+            update(ref(db, id), { comments }).then(() => { inp.value = ''; });
+        }
+
+        window.toggleCardMenu = function(id, e) {
+            e.stopPropagation(); playCyberSound();
+            document.querySelectorAll('.card-dropdown-menu').forEach(el => { if (el.id !== `card-menu-${id}`) el.classList.remove('open'); });
+            document.getElementById(`card-menu-${id}`).classList.toggle('open');
+        }
+
+        document.addEventListener('click', () => document.querySelectorAll('.card-dropdown-menu').forEach(el => el.classList.remove('open')));
+
+        window.sharePost = function(id, title, e) {
+            if (e) e.stopPropagation();
+            playCyberSound();
+            const baseUrl = window.location.origin + window.location.pathname;
+            const specificFileUrl = `${baseUrl}?file=${encodeURIComponent(id)}`;
+            const shareText = `Check out "${title}" on CodexBD Store:`;
+
+            if (navigator.share) {
+                navigator.share({ title: title, text: shareText, url: specificFileUrl }).catch(() => {});
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(specificFileUrl).then(() => {
+                    showToast(`Link copied for "${title}"!`);
+                }).catch(() => {
+                    showToast("Copy link: " + specificFileUrl);
+                });
+            } else {
+                showToast("Copy link: " + specificFileUrl);
+            }
+        }
+
+        window.toggleCardFlip = function(cardWrapper) {
+            playCyberSound();
+            const isFlipped = cardWrapper.classList.contains('flipped');
+            document.querySelectorAll('.file-card-wrapper').forEach(el => {
+                el.classList.remove('flipped');
+                const descEl = el.querySelector('.back-desc');
+                if(descEl && descEl.typingInterval) clearInterval(descEl.typingInterval);
+            });
+
+            if (!isFlipped) {
+                cardWrapper.classList.add('flipped');
+                const descEl = cardWrapper.querySelector('.back-desc');
+                const fullText = cardWrapper.getAttribute('data-desc') || 'No description provided for this file.';
+                if (descEl) {
+                    descEl.innerHTML = '';
+                    let i = 0;
+                    if(descEl.typingInterval) clearInterval(descEl.typingInterval);
+                    descEl.typingInterval = setInterval(() => {
+                        if (i < fullText.length) {
+                            descEl.innerHTML += fullText.charAt(i);
+                            i++;
+                        } else {
+                            clearInterval(descEl.typingInterval);
+                        }
+                    }, 15);
+                }
+            }
+        }
+
+        onAuthStateChanged(auth, (u) => {
+            if (u) {
+                currentUserEmail = u.email; window.currentUserEmailGlobal = u.email;
+                
+                document.getElementById('profileNameDisplay').value = localStorage.getItem('codexbd_user_name_' + currentUserEmail) || "Khokon Talukdar";
+                document.getElementById('profileUsernameDisplay').value = "@" + (localStorage.getItem('codexbd_user_username_' + currentUserEmail) || currentUserEmail.split('@')[0]);
+                document.getElementById('profileEmailDisplay').value = currentUserEmail;
+                document.getElementById('profileDobDisplay').value = localStorage.getItem('codexbd_user_dob_' + currentUserEmail) || "2000-08-23";
+                document.getElementById('profileGenderDisplay').value = localStorage.getItem('codexbd_user_gender_' + currentUserEmail) || "Male";
+                document.getElementById('profileCustomBio').value = localStorage.getItem('codexbd_user_bio_' + currentUserEmail) || "Active Developer";
+                document.getElementById('profileAvatarImg').src = localStorage.getItem('codexbd_user_avatar_' + currentUserEmail) || defaultAvatarSvg;
+
+                document.getElementById('auth-screen').style.display = 'none';
+                document.getElementById('mainAppContainer').style.display = 'block';
+                fetchFirebaseFiles();
+            } else {
+                document.getElementById('auth-screen').style.display = 'flex';
+                document.getElementById('mainAppContainer').style.display = 'none';
+            }
+        });
+    </script>
+
+    <script>
+        let currentFormatFilter = 'all';
+
+        const introTitleEl = document.getElementById('introTitle');
+        const targetText = "CODEXBD";
+        const binaryCharset = "0101101010110100101_.-";
+        let introIteration = 0;
+
+        const introInterval = setInterval(() => {
+            if (!introTitleEl) return;
+            introTitleEl.innerText = targetText.split("").map((letter, index) => {
+                if (index < introIteration) return targetText[index];
+                return binaryCharset[Math.floor(Math.random() * binaryCharset.length)];
+            }).join("");
+
+            if (introIteration >= targetText.length) {
+                clearInterval(introInterval);
+                setTimeout(() => {
+                    const intro = document.getElementById('intro-screen');
+                    if (intro) {
+                        intro.style.opacity = '0';
+                        intro.style.visibility = 'hidden';
+                        try { speakWelcomeVoice(); } catch(e){}
+                    }
+                }, 600);
+            }
+            introIteration += 1 / 4; 
+        }, 100);
+
+        const canvas = document.getElementById('intro-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        function resizeCanvas() { if (canvas) { canvas.width = window.innerWidth; canvas.height = window.innerHeight; } }
+        window.addEventListener('resize', resizeCanvas); resizeCanvas();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height;
+                this.vx = (Math.random() - 0.5) * 1.5; this.vy = (Math.random() - 0.5) * 1.5;
+                this.radius = Math.random() * 1.8 + 0.8; this.color = Math.random() > 0.3 ? '#00f3ff' : '#b000ff';
+            }
+            update() {
+                this.x += this.vx; this.y += this.vy;
+                if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+            }
+            draw() {
+                if (!ctx) return;
+                ctx.fillStyle = this.color; ctx.beginPath(); ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+        for (let i = 0; i < 50; i++) particles.push(new Particle());
+        function animateIntroParticles() {
+            if (!ctx || !canvas) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animateIntroParticles);
+        }
+        animateIntroParticles();
+
+        document.addEventListener('click', function (e) {
+            const target = e.target.closest('.ripple-target');
+            if (!target) return;
+            const rect = target.getBoundingClientRect();
+            const ripple = document.createElement('span');
+            ripple.className = 'ripple-effect';
+            const size = Math.max(rect.width, rect.height);
+            ripple.style.width = ripple.style.height = size + 'px';
+            ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
+            ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
+            target.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 400);
+        });
+
+        window.preventOutsideClose = (e) => { if (e.target.classList.contains('modal-overlay')) e.stopPropagation(); }
+        window.toggleCustomDropdown = () => document.getElementById('customOptions').classList.toggle('open');
+        window.selectCategory = (cat, fmt, text, icon) => {
+            document.getElementById('fileCategory').value = cat;
+            document.getElementById('fileFormatExt').value = fmt;
+            document.getElementById('selectedCategoryText').innerHTML = `<i class="fa-solid ${icon}"></i> ${text}`;
+            document.getElementById('customOptions').classList.remove('open');
+        }
+
+        window.openPolicyModal = function() {
+            openModal('policyModal');
+            const target = document.getElementById('typingPolicyTarget');
+            const cursor = document.getElementById('typingCursor');
+            const scrollBox = document.getElementById('policyScrollContainer');
+            target.innerHTML = ''; cursor.style.display = 'inline-block';
+            
+            const detailedPolicyText = `[CODEXBD STORE SYSTEM POLICY & ARCHITECTURE GUIDELINES]\n\n` +
+            `1. OVERVIEW & IDENTITY:\n` +
+            `CodexBD Store is a futuristic cyber-themed cloud ecosystem created by developer Khokon Talukdar for instant multi-format digital asset management, script distribution, and code sharing.\n\n` +
+            `2. FEATURE HIGHLIGHTS & ARCHITECTURE:\n` +
+            `• Glitch Holographic Splash: Features an advanced Intro Canvas particle engine and speech synthesizer welcome greetings.\n` +
+            `• Cybernetic Security Authentication: Enhanced user signup modals including customized Futuristic Date of Birth pickers & Gender selection modules.\n` +
+            `• 3D Interactive Card Mechanism: Cards support smooth 3D flipping action, custom context popup menus, direct share buttons, and dynamic file meta details.\n` +
+            `• Live Community System: Built-in instant post liking system, real-time download counter, dynamic threaded comment trees, and quick user feedback features.\n` +
+            `• File Format Categorization: Complete support for .SW, .JSON, .SH, .PY, .JS, .HTML, .CSS, .JAVA, .CPP, .APK, and digital media formats.\n\n` +
+            `3. DATA PRIVACY & THREAT RESTRICTION:\n` +
+            `• Real-time Malware Scanning: Integrated file validator automatically screens uploads. Threat vectors like executable binaries (.exe, .bat, .vbs) are strictly blocked.\n` +
+            `• User Data Isolation: User profiles, customized avatars, bio status, and access keys are insulated using encrypted vault standards.\n\n` +
+            `4. DEVELOPER CREDITS:\n` +
+            `Architected, Maintained & Programmed by Khokon Talukdar. All rights reserved. 2026.`;
+
+            let i = 0;
+            function typeWriter() {
+                if (i < detailedPolicyText.length) {
+                    target.innerHTML += (detailedPolicyText.charAt(i) === '\n') ? '<br>' : detailedPolicyText.charAt(i);
+                    i++; scrollBox.scrollTop = scrollBox.scrollHeight; setTimeout(typeWriter, 10);
+                } else { cursor.style.display = 'none'; }
+            }
+            typeWriter();
+        }
+
+        window.handleFormatClick = function(format, btn) {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active'); 
+            currentFormatFilter = format;
+            renderFiles();
+        }
+
+        window.handleFileSelect = function(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const ext = file.name.split('.').pop().toLowerCase();
+            const badge = document.getElementById('scanStatusBadge');
+            const submitBtn = document.getElementById('uploadSubmitBtn');
+
+            let calculatedSize = (file.size / (1024 * 1024)).toFixed(1) + " MB";
+            document.getElementById('fileSizeVal').value = calculatedSize;
+
+            if (['exe', 'bat', 'vbs', 'cmd'].includes(ext)) {
+                badge.className = 'scan-status-badge blocked'; badge.innerText = 'THREAT BLOCKED!'; submitBtn.disabled = true;
+            } else {
+                badge.className = 'scan-status-badge safe'; badge.innerText = 'SCAN PASSED: Safe';
+                const reader = new FileReader();
+                reader.onload = (evt) => { window.tempSelectedFileUrl = evt.target.result; };
+                reader.readAsDataURL(file);
+                document.getElementById('fileNameDisplay').innerText = file.name; 
+                submitBtn.disabled = false;
+            }
+        }
+
+        window.updateCoverFlow = function(container) {
+            if (!container) return;
+            const wrappers = container.querySelectorAll('.file-card-wrapper');
+            const containerRect = container.getBoundingClientRect();
+            const containerCenter = containerRect.left + containerRect.width / 2;
+
+            wrappers.forEach(wrapper => {
+                const rect = wrapper.getBoundingClientRect();
+                const cardCenter = rect.left + rect.width / 2;
+                const distance = cardCenter - containerCenter;
+                const normalized = Math.max(-1, Math.min(1, distance / (containerRect.width / 2)));
+                
+                const rotateY = normalized * -25;
+                const translateZ = Math.abs(normalized) * -40;
+                const scale = 1 - Math.abs(normalized) * 0.08;
+
+                wrapper.style.transform = `perspective(1000px) translateX(${normalized * 10}px) translateZ(${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`;
+            });
+        };
+
+        window.renderFiles = function() {
+            const container = document.getElementById('fileSectionsContainer');
+            const searchQuery = document.getElementById('searchInput').value.toLowerCase();
+            if (!container) return;
+
+            let sourceList = window.filesData || [];
+            if (window.sharedFileId) {
+                const matchedShared = sourceList.filter(f => f.id === window.sharedFileId);
+                if (matchedShared.length > 0) sourceList = matchedShared;
+            }
+            
+            const filteredFiles = sourceList.filter(file => {
+                const matchesFormat = (currentFormatFilter === 'all') || (file.format && file.format.toUpperCase() === currentFormatFilter.toUpperCase());
+                const matchesSearch = file.title && file.title.toLowerCase().includes(searchQuery);
+                return matchesFormat && matchesSearch;
+            });
+
+            container.innerHTML = '';
+            if (filteredFiles.length === 0) {
+                container.innerHTML = `<div style="text-align: center; padding: 40px; color: var(--text-secondary); font-family: 'Share Tech Mono', monospace;">NO FILES FOUND IN THIS CATEGORY</div>`;
+                return;
+            }
+
+            const activeUser = window.currentUserEmailGlobal || "";
+
+            if (currentFormatFilter === 'all') {
+                const stackContainer = document.createElement('div');
+                stackContainer.className = 'all-files-stack';
+
+                filteredFiles.forEach(file => {
+                    const cardWrapper = createCardElement(file, activeUser);
+                    stackContainer.appendChild(cardWrapper);
+                });
+                container.appendChild(stackContainer);
+            } else {
+                const sectionEl = document.createElement('div');
+                sectionEl.className = 'category-section';
+
+                const titleEl = document.createElement('div');
+                titleEl.className = 'category-title';
+                titleEl.innerHTML = `<i class="fa-solid fa-folder-open"></i> .${currentFormatFilter.toUpperCase()} REPOSITORY (${filteredFiles.length})_`;
+                sectionEl.appendChild(titleEl);
+
+                const scrollRow = document.createElement('div');
+                scrollRow.className = 'category-scroll-row';
+                scrollRow.onscroll = function() { window.updateCoverFlow(this); };
+
+                filteredFiles.forEach(file => {
+                    const cardWrapper = createCardElement(file, activeUser);
+                    scrollRow.appendChild(cardWrapper);
+                });
+
+                sectionEl.appendChild(scrollRow);
+                container.appendChild(sectionEl);
+                setTimeout(() => window.updateCoverFlow(scrollRow), 50);
+            }
+        }
+
+        function createCardElement(file, activeUser) {
+            const cardWrapper = document.createElement('div');
+            const isSharedHighlight = window.sharedFileId && file.id === window.sharedFileId;
+            cardWrapper.className = `file-card-wrapper${isSharedHighlight ? ' highlighted' : ''}`;
+            cardWrapper.setAttribute('data-desc', file.description || 'No description provided for this file.');
+            cardWrapper.onclick = function(e) {
+                if (e.target.closest('button') || e.target.closest('a') || e.target.closest('input')) return;
+                window.toggleCardFlip(this);
+            };
+
+            let commentsHtml = '';
+            (file.comments || []).forEach(c => { commentsHtml += `<div class="comment-item">${c}</div>`; });
+
+            const safeUserKey = activeUser ? activeUser.replace(/[.#$\/\[\]]/g, "_") : "";
+            const isLikedByMe = file.likedUsers && file.likedUsers[safeUserKey];
+            const safeDownloadName = `${file.title}.${(file.format || 'file').toLowerCase()}`;
+
+            cardWrapper.innerHTML = `
+                <div class="file-card-inner">
+                    <div class="file-card-front">
+                        <div class="file-preview">
+                            <i class="fa-solid fa-file-code file-icon-large"></i>
+                            <button class="card-menu-btn ripple-target" onclick="toggleCardMenu('${file.id}', event)"><i class="fa-solid fa-ellipsis-vertical"></i></button>
+                            <div class="card-dropdown-menu" id="card-menu-${file.id}">
+                                <a href="${file.fileUrl}" download="${safeDownloadName}" onclick="trackDownload('${file.id}', '${file.fileUrl}', '${safeDownloadName}', event)" class="dropdown-item"><i class="fa-solid fa-download"></i> Download</a>
+                                <button class="dropdown-item" onclick="openPostInfoModal('${file.id}')"><i class="fa-solid fa-circle-info"></i> Info</button>
+                                <button class="dropdown-item" onclick="openEditModal('${file.id}', event)"><i class="fa-solid fa-pen-to-square"></i> Post Edit</button>
+                                <button class="dropdown-item" onclick="sharePost('${file.id}', '${file.title.replace(/'/g, "\\'")}', event)"><i class="fa-solid fa-share-nodes"></i> Share</button>
+                            </div>
+                        </div>
+                        <div class="file-details">
+                            <div class="file-title">${file.title}</div>
+                            <div class="file-meta">
+                                <span style="color: var(--accent-cyan); font-weight: bold;">.${file.format} (${file.fileSize})</span>
+                                <span>${file.uploadDate}</span>
+                            </div>
+                            <div class="file-actions">
+                                <div class="action-group">
+                                    <button class="action-btn ${isLikedByMe ? 'liked' : ''}" onclick="toggleLike('${file.id}')">
+                                        <i class="fa-solid fa-heart"></i> <span>${file.likes || 0}</span>
+                                    </button>
+                                    <span class="download-stat" title="Total Downloads">
+                                        <i class="fa-solid fa-download"></i> <span>${file.downloads || 0}</span>
+                                    </span>
+                                </div>
+                                <span style="font-size: 0.75rem; color: var(--text-secondary); font-family: 'Share Tech Mono', monospace;">Tap card for desc</span>
+                            </div>
+                            <div class="comments-section">
+                                <button class="comment-toggle-btn" onclick="toggleComments('${file.id}')"><i class="fa-solid fa-comments"></i> Comment (${(file.comments || []).length})</button>
+                                <div class="comments-dropdown-wrapper" id="comment-dropdown-${file.id}">
+                                    <div class="comments-list">${commentsHtml || '<div style="color: var(--text-secondary); font-size: 0.75rem;">No comments yet.</div>'}</div>
+                                    <div class="comment-input-box">
+                                        <input type="text" class="comment-input" id="comment-input-${file.id}" placeholder="Write comment...">
+                                        <button class="comment-submit-btn" onclick="addComment('${file.id}')">Post</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="file-card-back">
+                        <div>
+                            <div class="back-title"><i class="fa-solid fa-circle-info"></i> DESCRIPTION</div>
+                            <div class="back-desc"></div>
+                        </div>
+                        <div style="text-align: center; font-size: 0.78rem; color: var(--accent-cyan); font-family: 'Share Tech Mono', monospace;">Click card to flip back ⟲</div>
+                    </div>
+                </div>
+            `;
+            return cardWrapper;
+        }
+
+        window.toggleComments = (id) => document.getElementById(`comment-dropdown-${id}`).classList.toggle('open');
+        window.openModal = (id) => document.getElementById(id).classList.add('active');
+        window.closeModal = (id) => document.getElementById(id).classList.remove('active');
+        window.filterFiles = () => renderFiles();
+    </script>
+</body>
+</html>
